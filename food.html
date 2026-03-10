@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CanteenAI | Final Dynamic Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-blue: #2b6df2;
+            --bg-gray: #f8fafc;
+            --text-dark: #1e293b;
+            --success: #10b981;
+            --danger: #ef4444;
+            --border-light: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; transition: 0.2s ease-in-out; }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            background-color: var(--bg-gray);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- SIDEBAR: FILTERS & STRATEGIC OUTLOOK --- */
+        .sidebar {
+            width: 320px;
+            background: white;
+            border-right: 1px solid var(--border-light);
+            padding: 2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            flex-shrink: 0;
+            overflow-y: auto;
+        }
+
+        .sidebar h2 { color: #1a2b4b; font-size: 1.5rem; margin: 0; font-weight: 800; }
+        .filter-group label { display: block; font-weight: 700; color: #5a6b8d; margin-bottom: 0.5rem; font-size: 0.85rem; }
+
+        select {
+            width: 100%;
+            padding: 0.8rem;
+            border: 1px solid #dce4ef;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            background: #fff;
+            outline: none;
+        }
+
+        .btn-predict {
+            width: 100%;
+            background: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 1.1rem;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 1rem 0;
+        }
+
+        .sidebar-forecast {
+            padding: 1.2rem;
+            background: #f1f5f9;
+            border-radius: 12px;
+            border: 1px solid var(--border-light);
+        }
+        .sidebar-forecast h3 { margin: 0 0 12px 0; font-size: 0.8rem; color: #1e293b; text-transform: uppercase; letter-spacing: 1px; }
+        .forecast-item { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; color: #475569; }
+        .forecast-item span:last-child { font-weight: 800; color: var(--primary-blue); }
+
+        /* --- MAIN DASHBOARD --- */
+        .main-content {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            border-right: 1px solid var(--border-light);
+        }
+
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-card {
+            background: white;
+            padding: 1.2rem;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+
+        .kpi-card .val { font-size: 1.8rem; font-weight: 800; display: block; }
+        .kpi-card label { color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+
+        .content-box {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 0.8rem; color: #94a3b8; font-size: 0.75rem; border-bottom: 1px solid #f1f5f9; }
+        td { padding: 0.8rem; border-bottom: 1px solid #f8fafc; font-size: 0.9rem; }
+
+        /* --- VISUAL ANALYSIS GRID --- */
+        .analysis-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+        .analysis-card { display: flex; align-items: center; justify-content: space-between; padding: 1rem; background: #fff; border: 1px solid var(--border-light); border-radius: 12px; }
+        .chart-mini { width: 50px; height: 50px; }
+        .sparkline { width: 100px; height: 40px; }
+
+        /* --- MARKETPLACE --- */
+        .marketplace { width: 350px; background: #fff; padding: 1.5rem; overflow-y: auto; flex-shrink: 0; }
+        .market-card {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 1.2rem;
+            margin-bottom: 1.2rem;
+            border: 1px solid #e2e8f0;
+            position: relative;
+        }
+        .promo-badge { position: absolute; top: 10px; right: 10px; background: var(--danger); color: white; padding: 3px 7px; border-radius: 5px; font-size: 0.65rem; font-weight: 900; }
+        .btn-buy { width: 100%; background: #1e293b; color: white; border: none; padding: 0.8rem; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar">
+    <h2>Smart Filters</h2>
+    <div class="filter-group">
+        <label>Day of Week</label>
+        <select id="daySelect">
+            <option value="1.2">Monday (Peak)</option>
+            <option value="1.0">Wednesday</option>
+            <option value="1.5">Friday (Peak)</option>
+        </select>
+    </div>
+    <div class="filter-group">
+        <label>Meal Time</label>
+        <select id="timeSelect" onchange="updateDashboard()">
+            <option value="Breakfast">Breakfast (Idly/Dosa)</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Dinner">Dinner</option>
+        </select>
+    </div>
+    <div class="filter-group">
+        <label>Weather Condition</label>
+        <select id="weatherSelect">
+            <option value="1.0">Sunny/Normal</option>
+            <option value="1.4">Rainy/Stormy</option>
+        </select>
+    </div>
+    <button class="btn-predict" onclick="updateDashboard()">Generate Prediction</button>
+
+    <div class="sidebar-forecast">
+        <h3>Strategic Outlook</h3>
+        <div class="forecast-item"><span>Monthly Projection:</span><span id="monthly-val">0 units</span></div>
+        <div class="forecast-item"><span>Yearly Projection:</span><span id="yearly-val">0 units</span></div>
+    </div>
+</aside>
+
+<main class="main-content">
+    <div class="kpi-row">
+        <div class="kpi-card"><span class="val" id="kpi-prep" style="color: var(--primary-blue);">0</span><label>Daily Prediction</label></div>
+        <div class="kpi-card"><span class="val" id="kpi-sold" style="color: var(--success);">0</span><label>Actual Sales</label></div>
+        <div class="kpi-card"><span class="val" id="kpi-waste" style="color: var(--danger);">0</span><label>Leftover Surplus</label></div>
+    </div>
+
+    <div class="content-box">
+        <h3 style="margin-top:0;">Manager Inventory View</h3>
+        <table>
+            <thead>
+                <tr><th>FOOD ITEM</th><th>PREDICTED</th><th>SOLD</th><th>SURPLUS (REMAINING)</th></tr>
+            </thead>
+            <tbody id="inventory-table"></tbody>
+        </table>
+    </div>
+
+    <div class="content-box">
+        <h3 style="margin-top:0;">Visual Demand Analysis (%)</h3>
+        <div class="analysis-grid" id="analysis-grid"></div>
+    </div>
+</main>
+
+<section class="marketplace">
+    <h3>🔴 Live Marketplace</h3>
+    <div id="market-list"></div>
+</section>
+
+<script>
+    const menuData = {
+        'Breakfast': [
+            { id: 'idly', name: "Idly (Plate)", base: 140, sold: 15, promo: '30% Off', color: '#2b6df2' },
+            { id: 'vada', name: "Medu Vada", base: 110, sold: 10, promo: 'BOGO', color: '#10b981' },
+            { id: 'dosa', name: "Masala Dosa", base: 180, sold: 25, promo: 'Flash Sale', color: '#f59e0b' },
+            { id: 'upma', name: "Rava Upma", base: 95, sold: 5, promo: '50% Off', color: '#ef4444' }
+        ],
+        'Lunch': [
+            { id: 'meals', name: "Full Meals", base: 200, sold: 120, promo: 'Hot Deal', color: '#2b6df2' },
+            { id: 'biryani', name: "Veg Biryani", base: 180, sold: 90, promo: 'Save $2', color: '#10b981' }
+        ],
+        'Dinner': [
+            { id: 'parotta', name: "Parotta", base: 160, sold: 80, promo: 'Dinner Spl', color: '#2b6df2' },
+            { id: 'noodles', name: "Hakka Noodles", base: 120, sold: 40, promo: '20% Off', color: '#ef4444' }
+        ]
+    };
+
+    function updateDashboard() {
+        const meal = document.getElementById('timeSelect').value;
+        const df = parseFloat(document.getElementById('daySelect').value);
+        const wf = parseFloat(document.getElementById('weatherSelect').value);
+        const items = menuData[meal];
+
+        let totalP = 0, totalS = 0, totalW = 0;
+        const tbody = document.getElementById('inventory-table');
+        const mlist = document.getElementById('market-list');
+        const agrid = document.getElementById('analysis-grid');
+
+        tbody.innerHTML = ''; mlist.innerHTML = ''; agrid.innerHTML = '';
+
+        items.forEach(p => {
+            const pred = Math.round(p.base * df * wf);
+            const surplus = Math.max(0, pred - p.sold);
+            const demandPerc = Math.round((p.sold / pred) * 100);
+            
+            totalP += pred; totalS += p.sold; totalW += surplus;
+
+            tbody.innerHTML += `<tr><td><strong>${p.name}</strong></td><td>${pred}</td><td>${p.sold}</td><td style="color:red; font-weight:bold;">${surplus}</td></tr>`;
+
+            agrid.innerHTML += `
+                <div class="analysis-card">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <div class="chart-mini"><canvas id="ring-${p.id}"></canvas></div>
+                        <div><h4 style="margin:0; font-size:0.9rem;">${p.name}</h4><p style="margin:0; font-size:0.7rem;">Demand: ${demandPerc}%</p></div>
+                    </div>
+                    <div class="sparkline"><canvas id="spark-${p.id}"></canvas></div>
+                </div>`;
+
+            if(surplus > 5) {
+                mlist.innerHTML += `
+                    <div class="market-card">
+                        <div class="promo-badge">${p.promo}</div>
+                        <strong>${p.name}</strong><br><small>${surplus} units available</small>
+                        <button class="btn-buy">Buy Discounted</button>
+                    </div>`;
+            }
+        });
+
+        document.getElementById('kpi-prep').innerText = totalP;
+        document.getElementById('kpi-sold').innerText = totalS;
+        document.getElementById('kpi-waste').innerText = totalW;
+        document.getElementById('monthly-val').innerText = (totalP * 30).toLocaleString() + " units";
+        document.getElementById('yearly-val').innerText = (totalP * 365).toLocaleString() + " units";
+
+        setTimeout(() => renderCharts(items), 50);
+    }
+
+    function renderCharts(items) {
+        items.forEach(p => {
+            const demandPerc = (p.sold / p.base) * 100;
+            new Chart(document.getElementById(`ring-${p.id}`), {
+                type: 'doughnut',
+                data: { datasets: [{ data: [demandPerc, 100-demandPerc], backgroundColor: [p.color, '#f1f5f9'], borderWidth: 0 }] },
+                options: { cutout: '70%', plugins: { legend: false } }
+            });
+            new Chart(document.getElementById(`spark-${p.id}`), {
+                type: 'line',
+                data: { labels: [1,2,3,4,5], datasets: [{ data: [10, 30, 20, 40, 25], borderColor: p.color, fill: false, tension: 0.4, pointRadius: 0 }] },
+                options: { scales: { x: { display: false }, y: { display: false } }, plugins: { legend: false } }
+            });
+        });
+    }
+
+    window.onload = updateDashboard;
+</script>
+</body>
+</html>
